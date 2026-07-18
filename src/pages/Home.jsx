@@ -10,7 +10,9 @@ function Home() {
   const [booking, setBooking] = useState(null);
   const [bookedTimes, setBookedTimes] = useState([]);
   const [studentName, setStudentName] = useState("");
-  const API_URL = "https://script.google.com/macros/s/AKfycbwjsgrGpfM6q0Trl7N6sbqHQcgbeTdrcnCtM5fXpEZOrqCy63qhBL_9jffYG9zZhiYwbQ/exec";
+const API_URL = import.meta.env.VITE_API_URL;
+
+
 useEffect(() => {
 
   fetch(API_URL)
