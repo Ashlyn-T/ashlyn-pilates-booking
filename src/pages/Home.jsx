@@ -3,20 +3,29 @@ import liff from "@line/liff";
 
 function Home() {
 
+  console.log("Home");
+
+
   const [selectedDate, setSelectedDate] = useState(null);
   const [selectedTime, setSelectedTime] = useState(null);
   const [booking, setBooking] = useState(null);
 
-  const [schedule, setSchedule] = useState([]);
   const [bookedTimes, setBookedTimes] = useState([]);
 
   const [studentName, setStudentName] = useState("");
+
+  const [schedule, setSchedule] = useState([]);
+
+  const [loading, setLoading] = useState(true);
+
   const [lineUser, setLineUser] = useState(null);
+
 
   const API_URL = import.meta.env.VITE_API_URL;
 
 
-  // LINE LIFF
+
+  // LINE LIFF 登入
   useEffect(() => {
 
     liff
@@ -25,106 +34,180 @@ function Home() {
       })
       .then(() => {
 
+
         if (liff.isLoggedIn()) {
+
 
           liff.getProfile()
             .then((profile) => {
 
-              console.log("LINE PROFILE:", profile);
+
+              console.log(
+                "LINE PROFILE:",
+                profile
+              );
+
 
               setLineUser(profile);
-              setStudentName(profile.displayName);
+
+
+              if (profile.displayName) {
+
+                setStudentName(
+                  profile.displayName
+                );
+
+              }
+
+
+            })
+            .catch((error)=>{
+
+              console.log(
+                "PROFILE ERROR:",
+                error
+              );
 
             });
 
+
+
+        } else {
+
+
+          liff.login();
+
+
         }
 
-      })
-      .catch((error) => {
 
-        console.log("LIFF ERROR:", error);
+      })
+      .catch((err)=>{
+
+        console.log(
+          "LIFF ERROR:",
+          err
+        );
 
       });
+
 
   }, []);
 
 
 
-  // 取得班表 + 預約資料
+
+
+  // 取得課程資料
   useEffect(() => {
 
+
     fetch(API_URL)
-      .then((res) => res.json())
-      .then((data) => {
 
+      .then((res)=>res.json())
 
-        console.log("API DATA:", data);
-
-
-        // 建立日期班表
-        const groupedSchedule = data.schedule.reduce(
-          (result, item) => {
-
-            const existingDate = result.find(
-              (day) => day.date === item.date
-            );
-
-
-            if (existingDate) {
-
-              existingDate.times.push(item.time);
-
-            } else {
-
-              result.push({
-                date: item.date,
-                times: [item.time],
-              });
-
-            }
-
-
-            return result;
-
-          },
-          []
-        );
-
-
-        console.log("GROUPED:", groupedSchedule);
-
-
-
-        setSchedule(groupedSchedule);
-
-
-
-        // 確保一定是 array
-        setBookedTimes(
-          Array.isArray(data.bookings)
-            ? data.bookings
-            : []
-        );
+      .then((data)=>{
 
 
         console.log(
-          "BOOKINGS:",
-          data.bookings
+          "API DATA:",
+          data
         );
 
 
+        const groupedSchedule =
+          data.schedule.reduce(
+
+            (result,item)=>{
+
+
+              const existingDate =
+                result.find(
+                  (day)=>
+                    day.date === item.date
+                );
+
+
+              if(existingDate){
+
+
+                existingDate.times.push(
+                  item.time
+                );
+
+
+              }else{
+
+
+                result.push({
+
+                  date:item.date,
+
+                  times:[
+                    item.time
+                  ]
+
+                });
+
+
+              }
+
+
+              return result;
+
+
+            },
+
+            []
+
+          );
+
+
+
+        console.log(
+          "GROUPED:",
+          groupedSchedule
+        );
+
+
+
+        setSchedule(
+          groupedSchedule
+        );
+
+
+        setBookedTimes(
+          Array.isArray(data.bookings)
+          ? data.bookings
+          : []
+        );
+
+
+        // 資料完成後才顯示
+        setLoading(false);
+
+
       })
-      .catch((error) => {
+
+      .catch((error)=>{
+
 
         console.log(
           "API ERROR:",
           error
         );
 
+
+        setLoading(false);
+
+
       });
 
 
   }, []);
+
+
+
 
 
 
@@ -144,7 +227,18 @@ function Home() {
 
 
 
-      {!selectedDate && (
+      {loading && (
+
+        <p>
+          載入課程時間中...
+        </p>
+
+      )}
+
+
+
+
+      {!loading && !selectedDate && (
 
         <>
 
@@ -153,27 +247,35 @@ function Home() {
           </p>
 
 
+
           <div className="date-list">
 
-            {schedule.map((item) => (
+
+            {schedule.map((item)=>(
+
 
               <button
+
                 key={item.date}
-                onClick={() => {
+
+                onClick={()=>{
 
                   setSelectedDate(item);
-                  setSelectedTime(null);
 
                 }}
+
               >
 
                 {item.date}
 
               </button>
 
+
             ))}
 
+
           </div>
+
 
         </>
 
@@ -183,16 +285,22 @@ function Home() {
 
 
 
-      {selectedDate && (
+
+      {!loading && selectedDate && (
 
         <>
 
+
           <p>
+
             已選日期：
+
             <strong>
               {selectedDate.date}
             </strong>
+
           </p>
+
 
 
           <p>
@@ -201,18 +309,22 @@ function Home() {
 
 
 
+
           <div className="date-list">
+
 
 
             {selectedDate.times
 
-              .filter((time) => {
+              .filter((time)=>{
 
 
                 return !bookedTimes.some(
-                  (booking) =>
+
+                  (booking)=>
 
                     booking.date === selectedDate.date &&
+
                     booking.time === time
 
                 );
@@ -221,14 +333,14 @@ function Home() {
               })
 
 
-              .map((time) => (
+              .map((time)=>(
 
 
                 <button
 
                   key={time}
 
-                  onClick={() => {
+                  onClick={()=>{
 
                     setSelectedTime(time);
 
@@ -241,8 +353,8 @@ function Home() {
                 </button>
 
 
-              ))}
 
+              ))}
 
 
           </div>
@@ -253,6 +365,7 @@ function Home() {
 
 
           {selectedTime && (
+
 
             <div>
 
@@ -267,9 +380,9 @@ function Home() {
 
                 type="text"
 
-                placeholder="請輸入姓名"
-
                 value={studentName}
+
+                placeholder="姓名"
 
                 onChange={(e)=>{
 
@@ -287,6 +400,7 @@ function Home() {
                 日期：
                 {selectedDate.date}
               </p>
+
 
 
               <p>
@@ -314,7 +428,8 @@ function Home() {
 
 
 
-                  const bookingData = {
+                  const bookingData={
+
 
                     date:selectedDate.date,
 
@@ -322,25 +437,32 @@ function Home() {
 
                     name:studentName,
 
+                    lineUserId:
+                    lineUser?.userId || ""
+
+
                   };
 
 
 
-                  const response = await fetch(
 
-                    API_URL,
+                  const response =
+                    await fetch(
 
-                    {
+                      API_URL,
 
-                      method:"POST",
+                      {
 
-                      body:JSON.stringify(
-                        bookingData
-                      ),
+                        method:"POST",
 
-                    }
+                        body:
+                        JSON.stringify(
+                          bookingData
+                        )
 
-                  );
+                      }
+
+                    );
 
 
 
@@ -349,15 +471,20 @@ function Home() {
 
 
 
+
                   if(!result.success){
+
 
                     alert(
                       result.message
                     );
 
+
                     return;
 
+
                   }
+
 
 
 
@@ -368,23 +495,19 @@ function Home() {
 
 
 
-                  setBookedTimes(
+                  setBookedTimes([
 
-                    [
+                    ...bookedTimes,
 
-                      ...bookedTimes,
+                    {
 
-                      {
+                      date:selectedDate.date,
 
-                        date:selectedDate.date,
+                      time:selectedTime
 
-                        time:selectedTime,
+                    }
 
-                      }
-
-                    ]
-
-                  );
+                  ]);
 
 
 
@@ -400,7 +523,9 @@ function Home() {
 
             </div>
 
+
           )}
+
 
 
 
@@ -463,9 +588,13 @@ function Home() {
 
 
 
+
         </>
 
       )}
+
+
+
 
 
     </div>
@@ -473,6 +602,7 @@ function Home() {
   );
 
 }
+
 
 
 export default Home;
