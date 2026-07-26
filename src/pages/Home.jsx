@@ -3,11 +3,9 @@ import liff from "@line/liff";
 
 function Home() {
 
-  console.log("Home");
-
-
   const [selectedDate, setSelectedDate] = useState(null);
   const [selectedTime, setSelectedTime] = useState(null);
+
   const [booking, setBooking] = useState(null);
 
   const [bookedTimes, setBookedTimes] = useState([]);
@@ -16,16 +14,18 @@ function Home() {
 
   const [schedule, setSchedule] = useState([]);
 
+  const [lineUser, setLineUser] = useState(null);
+
   const [loading, setLoading] = useState(true);
 
-  const [lineUser, setLineUser] = useState(null);
+  const [bookingLoading, setBookingLoading] = useState(false);
 
 
   const API_URL = import.meta.env.VITE_API_URL;
 
 
 
-  // LINE LIFF 登入
+  // LINE LIFF
   useEffect(() => {
 
     liff
@@ -39,8 +39,7 @@ function Home() {
 
 
           liff.getProfile()
-            .then((profile) => {
-
+            .then((profile)=>{
 
               console.log(
                 "LINE PROFILE:",
@@ -51,42 +50,27 @@ function Home() {
               setLineUser(profile);
 
 
-              if (profile.displayName) {
-
-                setStudentName(
-                  profile.displayName
-                );
-
-              }
-
-
-            })
-            .catch((error)=>{
-
-              console.log(
-                "PROFILE ERROR:",
-                error
+              setStudentName(
+                profile.displayName
               );
+
 
             });
 
 
-
         } else {
 
-
           liff.login();
-
 
         }
 
 
       })
-      .catch((err)=>{
+      .catch((error)=>{
 
         console.log(
           "LIFF ERROR:",
-          err
+          error
         );
 
       });
@@ -98,8 +82,9 @@ function Home() {
 
 
 
-  // 取得課程資料
-  useEffect(() => {
+
+  // 取得預約資料
+  useEffect(()=>{
 
 
     fetch(API_URL)
@@ -115,23 +100,24 @@ function Home() {
         );
 
 
+
         const groupedSchedule =
           data.schedule.reduce(
 
             (result,item)=>{
 
 
-              const existingDate =
+              const existing =
                 result.find(
                   (day)=>
                     day.date === item.date
                 );
 
 
-              if(existingDate){
+              if(existing){
 
 
-                existingDate.times.push(
+                existing.times.push(
                   item.time
                 );
 
@@ -164,30 +150,21 @@ function Home() {
 
 
 
-        console.log(
-          "GROUPED:",
-          groupedSchedule
-        );
-
-
-
         setSchedule(
           groupedSchedule
         );
 
 
         setBookedTimes(
-          Array.isArray(data.bookings)
-          ? data.bookings
-          : []
+          data.bookings || []
         );
 
 
-        // 資料完成後才顯示
         setLoading(false);
 
 
       })
+
 
       .catch((error)=>{
 
@@ -204,7 +181,136 @@ function Home() {
       });
 
 
+
   }, []);
+
+
+
+
+
+
+
+
+  async function handleBooking(){
+
+
+    if(!studentName){
+
+      alert(
+        "請輸入姓名"
+      );
+
+      return;
+
+    }
+
+
+
+    setBookingLoading(true);
+
+
+
+    const bookingData = {
+
+
+      date:selectedDate.date,
+
+      time:selectedTime,
+
+      name:studentName,
+
+      lineUserId:
+      lineUser?.userId || ""
+
+
+    };
+
+
+
+
+    try{
+
+
+      await fetch(
+
+        API_URL,
+
+        {
+
+          method:"POST",
+
+          mode:"no-cors",
+
+          body:
+          JSON.stringify(
+            bookingData
+          )
+
+        }
+
+      );
+
+
+
+
+      // 立即更新畫面
+
+      setBookedTimes([
+
+        ...bookedTimes,
+
+        {
+
+          date:selectedDate.date,
+
+          time:selectedTime
+
+        }
+
+      ]);
+
+
+
+
+      setBooking(
+        bookingData
+      );
+
+
+
+    }
+
+
+    catch(error){
+
+
+      console.log(
+        "BOOKING ERROR:",
+        error
+      );
+
+
+      alert(
+        "預約失敗，請稍後再試"
+      );
+
+
+    }
+
+
+    finally{
+
+
+      setBookingLoading(false);
+
+
+    }
+
+
+  }
+
+
+
 
 
 
@@ -227,10 +333,12 @@ function Home() {
 
 
 
+
+
       {loading && (
 
         <p>
-          載入課程時間中...
+          ⏳ 載入課程時間中...
         </p>
 
       )}
@@ -238,9 +346,12 @@ function Home() {
 
 
 
+
+
       {!loading && !selectedDate && (
 
         <>
+
 
           <p>
             請選擇上課日期
@@ -279,6 +390,7 @@ function Home() {
 
         </>
 
+
       )}
 
 
@@ -286,19 +398,18 @@ function Home() {
 
 
 
-      {!loading && selectedDate && (
+
+
+      {!loading && selectedDate && !booking && (
 
         <>
 
 
           <p>
-
             已選日期：
-
             <strong>
               {selectedDate.date}
             </strong>
-
           </p>
 
 
@@ -313,7 +424,6 @@ function Home() {
           <div className="date-list">
 
 
-
             {selectedDate.times
 
               .filter((time)=>{
@@ -323,9 +433,9 @@ function Home() {
 
                   (booking)=>
 
-                    booking.date === selectedDate.date &&
+                  booking.date === selectedDate.date &&
 
-                    booking.time === time
+                  booking.time === time
 
                 );
 
@@ -353,7 +463,6 @@ function Home() {
                 </button>
 
 
-
               ))}
 
 
@@ -364,8 +473,9 @@ function Home() {
 
 
 
-          {selectedTime && (
 
+
+          {selectedTime && (
 
             <div>
 
@@ -378,19 +488,17 @@ function Home() {
 
               <input
 
-                type="text"
-
                 value={studentName}
 
-                placeholder="姓名"
-
-                onChange={(e)=>{
+                onChange={(e)=>
 
                   setStudentName(
                     e.target.value
-                  );
+                  )
 
-                }}
+                }
+
+                placeholder="姓名"
 
               />
 
@@ -402,7 +510,6 @@ function Home() {
               </p>
 
 
-
               <p>
                 時間：
                 {selectedTime}
@@ -411,146 +518,31 @@ function Home() {
 
 
 
+
               <button
 
-                onClick={async()=>{
+                disabled={bookingLoading}
 
-
-                  if(!studentName){
-
-                    alert(
-                      "請輸入姓名"
-                    );
-
-                    return;
-
-                  }
-
-
-
-                  const bookingData={
-
-
-                    date:selectedDate.date,
-
-                    time:selectedTime,
-
-                    name:studentName,
-
-                    lineUserId:
-                    lineUser?.userId || ""
-
-
-                  };
-
-
-
-
-                  const response =
-  await fetch(
-    API_URL,
-    {
-      method:"POST",
-      mode:"no-cors",
-      body:JSON.stringify(
-        bookingData
-      )
-    }
-  );
-
-
-const result = {
-  success:true
-};
-
-                    console.log("BOOKING RESULT:", result);
-
-
-                  if(!result.success){
-
-
-                    alert(
-                      result.message
-                    );
-
-
-                    return;
-
-
-                  }
-
-
-
-                  setBooking(
-                    bookingData
-                  );
-
-
-
-                  setBookedTimes([
-
-                    ...bookedTimes,
-
-                    {
-
-                      date:selectedDate.date,
-
-                      time:selectedTime
-
-                    }
-
-                  ]);
-
-
-
-                }}
+                onClick={handleBooking}
 
               >
 
-                確認預約
+                {
+
+                bookingLoading
+
+                ?
+
+                "⏳ 預約處理中..."
+
+                :
+
+                "確認預約"
+
+                }
+
 
               </button>
-
-
-
-            </div>
-
-
-          )}
-
-
-
-
-
-
-
-          {booking && (
-
-            <div>
-
-
-              <h3>
-                🎉 預約成功
-              </h3>
-
-
-              <p>
-                日期：
-                {booking.date}
-              </p>
-
-
-              <p>
-                時間：
-                {booking.time}
-              </p>
-
-
-              <p>
-                姓名：
-                {booking.name}
-              </p>
-
 
 
             </div>
@@ -580,8 +572,8 @@ const result = {
 
 
 
-
         </>
+
 
       )}
 
@@ -589,12 +581,53 @@ const result = {
 
 
 
+
+
+
+
+      {booking && (
+
+
+        <div>
+
+
+          <h3>
+            🎉 預約成功
+          </h3>
+
+
+          <p>
+            日期：
+            {booking.date}
+          </p>
+
+
+          <p>
+            時間：
+            {booking.time}
+          </p>
+
+
+          <p>
+            姓名：
+            {booking.name}
+          </p>
+
+
+
+        </div>
+
+
+      )}
+
+
+
     </div>
+
 
   );
 
 }
-
 
 
 export default Home;
